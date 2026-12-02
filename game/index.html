@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syllable Shuffle — a word game</title>
+<style>
+  :root {
+    --paper: #fdf6e3;
+    --ink: #2b2620;
+    --muted: #6b6257;
+    --teal: #0f766e;
+    --teal-dark: #0b5e57;
+    --amber: #d97706;
+    --green: #15803d;
+    --red: #b91c1c;
+    --tile: #ffffff;
+    --slot: #f3e9d2;
+    --line: #e3d5b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { max-width: 880px; margin: 0 auto; padding: 18px 20px 28px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 34px; margin: 0; letter-spacing: -0.5px; }
+  h1 .shuffle { color: var(--teal); }
+  #hud { display: flex; gap: 18px; font-size: 19px; font-weight: 650; white-space: nowrap; }
+  #hud .hearts { color: var(--red); letter-spacing: 2px; }
+  #hud .streak { color: var(--amber); }
+  #timerbar { height: 12px; background: var(--line); border-radius: 6px; margin: 14px 0 4px; overflow: hidden; }
+  #timerfill { height: 100%; width: 100%; background: var(--teal); border-radius: 6px; }
+  #timerfill.low { background: var(--red); }
+  #timertext { font-size: 15px; color: var(--muted); margin: 0 0 10px; text-align: right; }
+  #clue { font-size: 22px; font-weight: 600; text-align: center; margin: 14px 0 18px; min-height: 30px; }
+  #clue .label { color: var(--muted); font-weight: 500; font-size: 16px; display: block; margin-bottom: 2px; }
+  #answer { display: flex; justify-content: center; gap: 10px; min-height: 76px; margin-bottom: 20px; flex-wrap: wrap; }
+  .slot { min-width: 86px; height: 72px; border: 3px dashed var(--line); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; background: var(--slot); color: var(--muted); }
+  .slot.filled { border-style: solid; border-color: var(--teal); background: var(--tile); color: var(--ink); }
+  .slot.filled.wrong { border-color: var(--red); background: #fde8e8; }
+  .slot.filled.right { border-color: var(--green); background: #e4f5e9; }
+  #tray { display: flex; justify-content: center; gap: 12px; min-height: 76px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tile { min-width: 86px; height: 72px; padding: 0 18px; border: none; border-radius: 12px; background: var(--teal); color: #fff; font-size: 30px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 0 var(--teal-dark); font-family: inherit; }
+  .tile:hover { background: #12867d; }
+  .tile:active { transform: translateY(2px); box-shadow: none; }
+  .tile .key { display: block; font-size: 12px; font-weight: 600; opacity: 0.75; }
+  .tile.used { visibility: hidden; }
+  #feedback { font-size: 20px; font-weight: 650; text-align: center; min-height: 30px; margin: 6px 0 14px; }
+  #feedback.good { color: var(--green); }
+  #feedback.wrong { color: var(--red); }
+  #feedback.info { color: var(--muted); }
+  #controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .btn { padding: 12px 22px; border-radius: 10px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-size: 18px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .btn:hover { background: #f3e9d2; }
+  .btn.primary { background: var(--amber); border-color: var(--amber); color: #fff; }
+  .btn.primary:hover { background: #b45309; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Overlays: title / how-to-play, pause, game over. */
+  #overlay { position: fixed; inset: 0; background: rgba(43, 38, 32, 0.55); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  #overlay.show { display: flex; }
+  .panel { background: var(--paper); border-radius: 18px; max-width: 640px; width: 100%; max-height: 92vh; overflow: auto; padding: 28px 32px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); }
+  .panel h2 { font-size: 32px; margin: 0 0 6px; }
+  .panel h2 .shuffle { color: var(--teal); }
+  .panel .tagline { font-size: 19px; color: var(--muted); margin: 0 0 16px; }
+  .panel h3 { font-size: 19px; margin: 18px 0 6px; color: var(--teal); }
+  .panel p, .panel li { font-size: 18px; line-height: 1.5; margin: 6px 0; }
+  .panel ul { padding-left: 22px; }
+  .panel .twist { background: #e6f4f2; border-left: 5px solid var(--teal); border-radius: 6px; padding: 10px 14px; }
+  .panel .big { text-align: center; }
+  .panel .big button { font-size: 22px; padding: 14px 34px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; font-size: 20px; margin: 14px 0; }
+  .stats b { float: right; }
+  kbd { background: #fff; color: var(--ink); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; font-family: inherit; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Syllable <span class="shuffle">Shuffle</span></h1>
+    <div id="hud" aria-label="Score, hearts and streak">
+      <span id="hud-round">Round 1 / 8</span>
+      <span id="hud-score">Score 0</span>
+      <span id="hud-hearts" class="hearts" aria-label="Hearts">♥♥♥</span>
+      <span id="hud-streak" class="streak">🔥 0</span>
+    </div>
+  </header>
+  <div id="timerbar" aria-hidden="true"><div id="timerfill"></div></div>
+  <p id="timertext">45 s left</p>
+  <p id="clue"><span class="label">Clue</span><span id="clue-text"></span></p>
+  <div id="answer" aria-label="Your word so far"></div>
+  <div id="tray" aria-label="Syllable tiles"></div>
+  <p id="feedback" role="status" aria-live="polite"></p>
+  <div id="controls">
+    <button class="btn primary" id="btn-check">Check ✓ <kbd>Enter</kbd></button>
+    <button class="btn" id="btn-undo">Undo <kbd>Backspace</kbd></button>
+    <button class="btn" id="btn-hint">Hint <kbd>H</kbd> (−25)</button>
+    <button class="btn" id="btn-pause">Pause <kbd>P</kbd></button>
+    <button class="btn" id="btn-help">How to play <kbd>?</kbd></button>
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+<div id="overlay"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
